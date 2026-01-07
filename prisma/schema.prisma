@@ -1,0 +1,120 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  baseline      Baseline?
+  codeRedSessions CodeRedSession[]
+  exposureTasks   ExposureTask[]
+  taskAttempts    TaskAttempt[]
+}
+
+model Baseline {
+  id     String @id @default(cuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Trigger assessment
+  crowdedSpacesTrigger    Int // 1-5 scale
+  socialInteractionTrigger Int // 1-5 scale
+  performanceTrigger       Int // 1-5 scale
+
+  // Avoidance patterns
+  avoidsCrowds      Boolean
+  avoidsConversations Boolean
+  avoidsPublicPlaces Boolean
+
+  // Energy limits
+  maxSocialDurationMinutes Int // Maximum comfortable social duration
+  recoveryTimeHours        Int // Hours needed to recover after social activity
+
+  // Code Red thresholds
+  codeRedThresholdMild   Int @default(3) // Threshold for mild response
+  codeRedThresholdSevere Int @default(5) // Threshold for severe response
+
+  // Initial exposure difficulty
+  initialDifficultyLevel Int @default(1) // 1-5 scale
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model CodeRedSession {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Assessment answers
+  isCrowded          Boolean
+  overwhelmType      String // "mental" | "physical" | "both"
+  canRemainInPlace   Boolean
+
+  // Decision flow result
+  severityLevel      String // "mild" | "moderate" | "severe"
+  recommendedAction  String
+
+  // Timer duration in seconds
+  cooldownDurationSeconds Int
+
+  completedAt DateTime?
+  createdAt   DateTime @default(now())
+}
+
+model ExposureTask {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  title       String
+  description String
+  difficultyLevel Int // 1-5 scale
+
+  // Task type for categorization
+  taskType String // "public_space" | "social_interaction" | "endurance" | "communication"
+
+  // Task parameters
+  durationMinutes Int? // For endurance tasks
+  interactionCount Int? // For social interaction tasks
+
+  // Scheduling
+  assignedDate DateTime
+  completedAt  DateTime?
+  skippedAt    DateTime?
+
+  // Status tracking
+  status String @default("pending") // "pending" | "completed" | "skipped" | "downgraded"
+
+  attempts TaskAttempt[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model TaskAttempt {
+  id     String @id @default(cuid())
+  taskId String
+  task   ExposureTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  userId String
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Attempt tracking - we measure attempts, not outcomes
+  attemptedAt DateTime @default(now())
+  
+  // Optional notes (not required)
+  notes String?
+
+  createdAt DateTime @default(now())
+}
